@@ -258,14 +258,33 @@ namespace SlopeAnalysis
 
             string layerName = "Egim_5Renk_Analiz";
 
-            int layerIndex = doc.Layers.FindName(layerName);
 
-            if (layerIndex < 0)
-            {
-                Layer layer = new Layer();
-                layer.Name = layerName;
-                layerIndex = doc.Layers.Add(layer);
-            }
+string layerName = "Egim_5Renk_Analiz";
+
+Layer existingLayer = doc.Layers.FindName(layerName);
+
+int layerIndex;
+
+if (existingLayer == null)
+{
+    Layer layer = new Layer();
+    layer.Name = layerName;
+
+    layerIndex = doc.Layers.Add(layer);
+}
+else
+{
+    layerIndex = existingLayer.Index;
+}
+
+if (layerIndex < 0)
+    return Result.Failure;
+
+ObjectAttributes attributes = new ObjectAttributes();
+attributes.LayerIndex = layerIndex;
+
+Guid meshId = doc.Objects.AddMesh(mesh, attributes);
+
 
             if (layerIndex < 0)
                 return Result.Failure;
