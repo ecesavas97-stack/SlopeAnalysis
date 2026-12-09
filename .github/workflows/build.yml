@@ -1,0 +1,37 @@
+name: Build Rhino 7 SlopeAnalysis
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore src/SlopeAnalysis.csproj
+
+      - name: Build
+        run: dotnet build src/SlopeAnalysis.csproj --configuration Release --no-restore
+
+      - name: Prepare Rhino Plugin
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path publish
+          Copy-Item src/bin/Release/net48/SlopeAnalysis.dll publish/SlopeAnalysis.rhp
+
+      - name: Upload Plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlopeAnalysis-Rhino7
+          path: publish/SlopeAnalysis.rhp
