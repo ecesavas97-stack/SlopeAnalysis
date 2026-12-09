@@ -23,21 +23,22 @@ namespace SlopeAnalysis
         {
             u = Math.Max(0.0, Math.Min(1.0, u));
 
-            int r = (int)Math.Round(c1.R * (1-u) + c2.R * u);
-            int g = (int)Math.Round(c1.G * (1-u) + c2.G * u);
-            int b = (int)Math.Round(c1.B * (1-u) + c2.B * u);
+            int r = (int)Math.Round(c1.R * (1.0 - u) + c2.R * u);
+            int g = (int)Math.Round(c1.G * (1.0 - u) + c2.G * u);
+            int b = (int)Math.Round(c1.B * (1.0 - u) + c2.B * u);
 
             return Color.FromArgb(r, g, b);
         }
 
         private static Color Gradient(double t)
         {
-            Color[] colors = {
-                Color.FromArgb(150,220,255),
-                Color.FromArgb(45,115,235),
-                Color.FromArgb(250,225,60),
-                Color.FromArgb(245,130,35),
-                Color.FromArgb(225,35,35)
+            Color[] colors =
+            {
+                Color.FromArgb(150, 220, 255),
+                Color.FromArgb(45, 115, 235),
+                Color.FromArgb(250, 225, 60),
+                Color.FromArgb(245, 130, 35),
+                Color.FromArgb(225, 35, 35)
             };
 
             t = Math.Max(0.0, Math.Min(1.0, t));
@@ -47,8 +48,8 @@ namespace SlopeAnalysis
 
             return LerpColor(
                 colors[index],
-                colors[index+1],
-                position-index
+                colors[index + 1],
+                position - index
             );
         }
 
@@ -59,7 +60,7 @@ namespace SlopeAnalysis
             GetObject go = new GetObject();
 
             go.SetCommandPrompt(
-                "Select surface for slope analysis");
+                "Egim analizi yapilacak yuzeyi secin");
 
             go.GeometryFilter =
                 ObjectType.Surface | ObjectType.PolysrfFilter;
@@ -96,26 +97,25 @@ namespace SlopeAnalysis
 
             double cellSize = maxSpan / maxCells;
 
-            int nx = Math.Max(1,
-                (int)Math.Ceiling(spanX / cellSize));
+            int nx = Math.Max(
+                1, (int)Math.Ceiling(spanX / cellSize));
 
-            int ny = Math.Max(1,
-                (int)Math.Ceiling(spanY / cellSize));
+            int ny = Math.Max(
+                1, (int)Math.Ceiling(spanY / cellSize));
 
-            Point3d[,] grid = new Point3d[nx+1,ny+1];
-            bool[,] valid = new bool[nx+1,ny+1];
+            Point3d[,] grid = new Point3d[nx + 1, ny + 1];
+            bool[,] valid = new bool[nx + 1, ny + 1];
 
             List<Point3d> rawPoints = new List<Point3d>();
 
-            for (int i=0; i<=nx; i++)
+            for (int i = 0; i <= nx; i++)
             {
-                for (int j=0; j<=ny; j++)
+                for (int j = 0; j <= ny; j++)
                 {
-                    double x = minX + i*cellSize;
-                    double y = minY + j*cellSize;
+                    double x = minX + i * cellSize;
+                    double y = minY + j * cellSize;
 
-                    rawPoints.Add(
-                        new Point3d(x,y,maxZ));
+                    rawPoints.Add(new Point3d(x, y, maxZ));
                 }
             }
 
@@ -123,14 +123,14 @@ namespace SlopeAnalysis
                 Intersection.ProjectPointsToBreps(
                     new Brep[] { brep },
                     rawPoints,
-                    new Vector3d(0,0,-1),
+                    new Vector3d(0, 0, -1),
                     0.01
                 );
 
             if (projected != null)
             {
-                double tolerance =
-                    Math.Max(cellSize*0.25,0.02);
+                double tolerance = Math.Max(
+                    cellSize * 0.25, 0.02);
 
                 foreach (Point3d p in projected)
                 {
@@ -138,184 +138,159 @@ namespace SlopeAnalysis
                         continue;
 
                     int i = (int)Math.Round(
-                        (p.X-minX)/cellSize);
+                        (p.X - minX) / cellSize);
 
                     int j = (int)Math.Round(
-                        (p.Y-minY)/cellSize);
+                        (p.Y - minY) / cellSize);
 
-                    if (i<0 || i>nx || j<0 || j>ny)
+                    if (i < 0 || i > nx || j < 0 || j > ny)
                         continue;
 
-                    double gx = minX+i*cellSize;
-                    double gy = minY+j*cellSize;
+                    double gx = minX + i * cellSize;
+                    double gy = minY + j * cellSize;
 
-                    if (Math.Abs(p.X-gx)<=tolerance &&
-                        Math.Abs(p.Y-gy)<=tolerance)
+                    if (Math.Abs(p.X - gx) <= tolerance &&
+                        Math.Abs(p.Y - gy) <= tolerance)
                     {
-                        if (!valid[i,j] ||
-                            p.Z>grid[i,j].Z)
+                        if (!valid[i, j] || p.Z > grid[i, j].Z)
                         {
-                            grid[i,j] = p;
-                            valid[i,j] = true;
+                            grid[i, j] = p;
+                            valid[i, j] = true;
                         }
                     }
                 }
             }
 
             var cells =
-                new List<Tuple<Point3d,Point3d,Point3d,Point3d,double>>();
+                new List<Tuple<Point3d, Point3d, Point3d, Point3d, double>>();
 
-            for (int i=0; i<nx; i++)
+            for (int i = 0; i < nx; i++)
             {
-                for (int j=0; j<ny; j++)
+                for (int j = 0; j < ny; j++)
                 {
-                    if (!valid[i,j] ||
-                        !valid[i+1,j] ||
-                        !valid[i+1,j+1] ||
-                        !valid[i,j+1])
+                    if (!valid[i, j] ||
+                        !valid[i + 1, j] ||
+                        !valid[i + 1, j + 1] ||
+                        !valid[i, j + 1])
                         continue;
 
-                    Point3d p00 = grid[i,j];
-                    Point3d p10 = grid[i+1,j];
-                    Point3d p11 = grid[i+1,j+1];
-                    Point3d p01 = grid[i,j+1];
+                    Point3d p00 = grid[i, j];
+                    Point3d p10 = grid[i + 1, j];
+                    Point3d p11 = grid[i + 1, j + 1];
+                    Point3d p01 = grid[i, j + 1];
 
                     double gradX = 0.5 * (
-                        ((p10.Z-p00.Z)/cellSize)*100.0 +
-                        ((p11.Z-p01.Z)/cellSize)*100.0
+                        ((p10.Z - p00.Z) / cellSize) * 100.0 +
+                        ((p11.Z - p01.Z) / cellSize) * 100.0
                     );
 
                     double gradY = 0.5 * (
-                        ((p01.Z-p00.Z)/cellSize)*100.0 +
-                        ((p11.Z-p10.Z)/cellSize)*100.0
+                        ((p01.Z - p00.Z) / cellSize) * 100.0 +
+                        ((p11.Z - p10.Z) / cellSize) * 100.0
                     );
 
-                    double value =
-                        gradX*gradX + gradY*gradY;
+                    double slopeValue =
+                        gradX * gradX + gradY * gradY;
 
-                    if (Double.IsNaN(value) ||
-                        Double.IsInfinity(value) ||
-                        value<0)
+                    if (Double.IsNaN(slopeValue) ||
+                        Double.IsInfinity(slopeValue))
                         continue;
 
-                    double slope = Math.Sqrt(value);
+                    double slope = Math.Sqrt(slopeValue);
 
-                    if (!Double.IsNaN(slope) &&
-                        !Double.IsInfinity(slope))
-                    {
-                        cells.Add(Tuple.Create(
-                            p00,p10,p11,p01,slope));
-                    }
+                    cells.Add(Tuple.Create(
+                        p00, p10, p11, p01, slope));
                 }
             }
 
             if (cells.Count == 0)
             {
                 RhinoApp.WriteLine(
-                    "No valid grid cells found.");
+                    "Gecerli grid hucreleri bulunamadi.");
+
                 return Result.Failure;
             }
 
             List<double> slopes = new List<double>();
 
-            foreach (var c in cells)
-                slopes.Add(c.Item5);
+            foreach (var cell in cells)
+                slopes.Add(cell.Item5);
 
             slopes.Sort();
 
             double minS = slopes[0];
 
             int p80Index = Math.Min(
-                slopes.Count-1,
-                (int)(0.80*(slopes.Count-1)));
+                slopes.Count - 1,
+                (int)(0.80 * (slopes.Count - 1)));
 
             double maxS = Math.Max(
-                slopes[p80Index],minS+1e-6);
+                slopes[p80Index], minS + 1e-6);
 
             Mesh mesh = new Mesh();
 
-            foreach (var c in cells)
+            foreach (var cell in cells)
             {
-                double t = (c.Item5-minS)/(maxS-minS);
+                double t =
+                    (cell.Item5 - minS) / (maxS - minS);
 
                 Color color = Gradient(t);
 
-                int a = mesh.Vertices.Add(c.Item1);
-                int b = mesh.Vertices.Add(c.Item2);
-                int d = mesh.Vertices.Add(c.Item3);
-                int e = mesh.Vertices.Add(c.Item4);
+                int a = mesh.Vertices.Add(cell.Item1);
+                int b = mesh.Vertices.Add(cell.Item2);
+                int c = mesh.Vertices.Add(cell.Item3);
+                int d = mesh.Vertices.Add(cell.Item4);
 
                 mesh.VertexColors.Add(color);
                 mesh.VertexColors.Add(color);
                 mesh.VertexColors.Add(color);
                 mesh.VertexColors.Add(color);
 
-                mesh.Faces.AddFace(a,b,d,e);
+                mesh.Faces.AddFace(a, b, c, d);
             }
 
             mesh.Normals.ComputeNormals();
             mesh.Compact();
 
-            string layerName = "Egim_5Renk_Analiz";
+            const string layerName = "Egim_5Renk_Analiz";
 
+            Layer existingLayer = doc.Layers.FindName(layerName);
 
-string layerName = "Egim_5Renk_Analiz";
+            int layerIndex;
 
-Layer existingLayer = doc.Layers.FindName(layerName);
+            if (existingLayer == null)
+            {
+                Layer newLayer = new Layer();
+                newLayer.Name = layerName;
 
-int layerIndex;
-
-if (existingLayer == null)
-{
-    Layer layer = new Layer();
-    layer.Name = layerName;
-
-    layerIndex = doc.Layers.Add(layer);
-}
-else
-{
-    layerIndex = existingLayer.Index;
-}
-
-if (layerIndex < 0)
-    return Result.Failure;
-
-ObjectAttributes attributes = new ObjectAttributes();
-attributes.LayerIndex = layerIndex;
-
-Guid meshId = doc.Objects.AddMesh(mesh, attributes);
-
+                layerIndex = doc.Layers.Add(newLayer);
+            }
+            else
+            {
+                layerIndex = existingLayer.Index;
+            }
 
             if (layerIndex < 0)
                 return Result.Failure;
 
-            ObjectAttributes attributes =
-                new ObjectAttributes();
-
+            ObjectAttributes attributes = new ObjectAttributes();
             attributes.LayerIndex = layerIndex;
 
-            Guid meshId = doc.Objects.AddMesh(
-                mesh,attributes);
+            Guid meshId = doc.Objects.AddMesh(mesh, attributes);
 
             if (meshId == Guid.Empty)
                 return Result.Failure;
 
             doc.Views.Redraw();
 
+            RhinoApp.WriteLine("Egim analizi tamamlandi!");
+            RhinoApp.WriteLine("Hucre sayisi: " + cells.Count);
+            RhinoApp.WriteLine("Minimum egim: " + minS.ToString("F2") + "%");
+            RhinoApp.WriteLine("P80 egim: " + maxS.ToString("F2") + "%");
             RhinoApp.WriteLine(
-                "Slope analysis completed!");
-
-            RhinoApp.WriteLine(
-                "Cells: " + cells.Count);
-
-            RhinoApp.WriteLine(
-                "Minimum slope: " + minS.ToString("F2") + "%");
-
-            RhinoApp.WriteLine(
-                "80th percentile: " + maxS.ToString("F2") + "%");
-
-            RhinoApp.WriteLine(
-                "Maximum slope: " + slopes[slopes.Count-1].ToString("F2") + "%");
+                "Maksimum egim: " +
+                slopes[slopes.Count - 1].ToString("F2") + "%"
+            );
 
             return Result.Success;
         }
