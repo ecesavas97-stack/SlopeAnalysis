@@ -14,6 +14,10 @@ namespace SlopeAnalysis
 {
     public class SlopeAnalysisCommand : Command
     {
+        public static Guid LastMeshId = Guid.Empty;
+
+        public static Brep SelectedSurface { get; private set; }
+
         public override string EnglishName
         {
             get { return "SlopeAnalysis"; }
@@ -60,7 +64,7 @@ namespace SlopeAnalysis
             GetObject go = new GetObject();
 
             go.SetCommandPrompt(
-                "Egim analizi yapilacak yuzeyi secin");
+                "Select terrain surface for slope analysis");
 
             go.GeometryFilter =
                 ObjectType.Surface | ObjectType.PolysrfFilter;
@@ -76,10 +80,47 @@ namespace SlopeAnalysis
             if (brep == null)
                 return Result.Failure;
 
+            SelectedSurface = brep.DuplicateBrep();
+
+            if (SelectedSurface == null)
+                return Result.Failure;
+
+            bool success = Analyze(
+                doc,
+                SelectedSurface,
+                SlopeAnalysisSettings.CellSize
+            );
+
+            return success ? Result.Success : Result.Failure;
+        }
+
+        public static bool Reanalyze(
+            RhinoDoc doc,
+            double cellSize)
+        {
+            if (doc == null || SelectedSurface == null)
+                return false;
+
+            SlopeAnalysisSettings.CellSize = cellSize;
+
+            return Analyze(doc, SelectedSurface, cellSize);
+        }
+
+        private static bool Analyze(
+            RhinoDoc doc,
+            Brep brep,
+            double cellSize)
+        {
+            if (doc == null || brep == null ||
+                cellSize <= 0 ||
+                double.IsNaN(cellSize) ||
+                double.IsInfinity(cellSize))
+                return false;
+
             BoundingBox bbox = brep.GetBoundingBox(true);
 
             if (!bbox.IsValid)
-                return Result.Failure;
+                return false;
 
             double minX = bbox.Min.X;
             double maxX = bbox.Max.X;
@@ -90,18 +131,24 @@ namespace SlopeAnalysis
             double spanX = maxX - minX;
             double spanY = maxY - minY;
 
-            double maxSpan = Math.Max(
-                Math.Max(spanX, spanY), 1e-6);
-
-            int maxCells = 110;
-
-            double cellSize = maxSpan / maxCells;
+            if (spanX <= 0 || spanY <= 0)
+                return false;
 
             int nx = Math.Max(
                 1, (int)Math.Ceiling(spanX / cellSize));
 
             int ny = Math.Max(
                 1, (int)Math.Ceiling(spanY / cellSize));
+
+            // Protect against excessively large grids.
+            if (nx > 2000 || ny > 2000 ||
+                (long)(nx + 1) * (ny + 1) > 2000000)
+            {
+                RhinoApp.WriteLine(
+                    "Grid is too dense. Increase cell size.");
+
+                return false;
+            }
 
             Point3d[,] grid = new Point3d[nx + 1, ny + 1];
             bool[,] valid = new bool[nx + 1, ny + 1];
@@ -115,7 +162,8 @@ namespace SlopeAnalysis
                     double x = minX + i * cellSize;
                     double y = minY + j * cellSize;
 
-                    rawPoints.Add(new Point3d(x, y, maxZ));
+                    rawPoints.Add(
+                        new Point3d(x, y, maxZ));
                 }
             }
 
@@ -143,7 +191,8 @@ namespace SlopeAnalysis
                     int j = (int)Math.Round(
                         (p.Y - minY) / cellSize);
 
-                    if (i < 0 || i > nx || j < 0 || j > ny)
+                    if (i < 0 || i > nx ||
+                        j < 0 || j > ny)
                         continue;
 
                     double gx = minX + i * cellSize;
@@ -152,7 +201,8 @@ namespace SlopeAnalysis
                     if (Math.Abs(p.X - gx) <= tolerance &&
                         Math.Abs(p.Y - gy) <= tolerance)
                     {
-                        if (!valid[i, j] || p.Z > grid[i, j].Z)
+                        if (!valid[i, j] ||
+                            p.Z > grid[i, j].Z)
                         {
                             grid[i, j] = p;
                             valid[i, j] = true;
@@ -162,7 +212,8 @@ namespace SlopeAnalysis
             }
 
             var cells =
-                new List<Tuple<Point3d, Point3d, Point3d, Point3d, double>>();
+                new List<Tuple<Point3d, Point3d,
+                Point3d, Point3d, double>>();
 
             for (int i = 0; i < nx; i++)
             {
@@ -192,8 +243,8 @@ namespace SlopeAnalysis
                     double slopeValue =
                         gradX * gradX + gradY * gradY;
 
-                    if (Double.IsNaN(slopeValue) ||
-                        Double.IsInfinity(slopeValue))
+                    if (double.IsNaN(slopeValue) ||
+                        double.IsInfinity(slopeValue))
                         continue;
 
                     double slope = Math.Sqrt(slopeValue);
@@ -206,9 +257,9 @@ namespace SlopeAnalysis
             if (cells.Count == 0)
             {
                 RhinoApp.WriteLine(
-                    "Gecerli grid hucreleri bulunamadi.");
+                    "No valid grid cells found.");
 
-                return Result.Failure;
+                return false;
             }
 
             List<double> slopes = new List<double>();
@@ -225,7 +276,8 @@ namespace SlopeAnalysis
                 (int)(0.80 * (slopes.Count - 1)));
 
             double maxS = Math.Max(
-                slopes[p80Index], minS + 1e-6);
+                slopes[p80Index],
+                minS + 1e-6);
 
             Mesh mesh = new Mesh();
 
@@ -254,7 +306,8 @@ namespace SlopeAnalysis
 
             const string layerName = "Egim_5Renk_Analiz";
 
-            Layer existingLayer = doc.Layers.FindName(layerName);
+            Layer existingLayer =
+                doc.Layers.FindName(layerName);
 
             int layerIndex;
 
@@ -271,28 +324,47 @@ namespace SlopeAnalysis
             }
 
             if (layerIndex < 0)
-                return Result.Failure;
+                return false;
 
-            ObjectAttributes attributes = new ObjectAttributes();
+            ObjectAttributes attributes =
+                new ObjectAttributes();
+
             attributes.LayerIndex = layerIndex;
 
-            Guid meshId = doc.Objects.AddMesh(mesh, attributes);
+            // Create the new mesh before deleting the old one.
+            Guid newMeshId =
+                doc.Objects.AddMesh(mesh, attributes);
 
-            if (meshId == Guid.Empty)
-                return Result.Failure;
+            if (newMeshId == Guid.Empty)
+                return false;
+
+            // Replace the previous analysis mesh.
+            if (LastMeshId != Guid.Empty)
+            {
+                doc.Objects.Delete(LastMeshId, true);
+            }
+
+            LastMeshId = newMeshId;
 
             doc.Views.Redraw();
 
-            RhinoApp.WriteLine("Egim analizi tamamlandi!");
-            RhinoApp.WriteLine("Hucre sayisi: " + cells.Count);
-            RhinoApp.WriteLine("Minimum egim: " + minS.ToString("F2") + "%");
-            RhinoApp.WriteLine("P80 egim: " + maxS.ToString("F2") + "%");
             RhinoApp.WriteLine(
-                "Maksimum egim: " +
-                slopes[slopes.Count - 1].ToString("F2") + "%"
-            );
+                "Slope analysis completed!");
 
-            return Result.Success;
+            RhinoApp.WriteLine(
+                "Grid cells: " + cells.Count);
+
+            RhinoApp.WriteLine(
+                "Minimum slope: " + minS.ToString("F2") + "%");
+
+            RhinoApp.WriteLine(
+                "P80 slope: " + maxS.ToString("F2") + "%");
+
+            RhinoApp.WriteLine(
+                "Maximum slope: " +
+                slopes[slopes.Count - 1].ToString("F2") + "%");
+
+            return true;
         }
     }
 }

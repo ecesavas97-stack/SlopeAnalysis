@@ -1,0 +1,8 @@
+/workspaces/SlopeAnalysis/src/obj/Debug/net48/SlopeAnalysis.csproj.AssemblyReference.cache
+/workspaces/SlopeAnalysis/src/obj/Debug/net48/SlopeAnalysis.GeneratedMSBuildEditorConfig.editorconfig
+/workspaces/SlopeAnalysis/src/obj/Debug/net48/SlopeAnalysis.csproj.CoreCompileInputs.cache
+/workspaces/SlopeAnalysis/src/obj/Debug/net48/SlopeAnalysis.sourcelink.json
+/workspaces/SlopeAnalysis/src/bin/Debug/net48/SlopeAnalysis.dll
+/workspaces/SlopeAnalysis/src/bin/Debug/net48/SlopeAnalysis.pdb
+/workspaces/SlopeAnalysis/src/obj/Debug/net48/SlopeAnalysis.dll
+/workspaces/SlopeAnalysis/src/obj/Debug/net48/SlopeAnalysis.pdb

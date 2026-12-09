@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dgSpecHash": "92EDIwWyTik=",
+  "success": true,
+  "projectFilePath": "/workspaces/SlopeAnalysis/src/SlopeAnalysis.csproj",
+  "expectedPackageFiles": [
+    "/home/codespace/.nuget/packages/microsoft.netframework.referenceassemblies/1.0.3/microsoft.netframework.referenceassemblies.1.0.3.nupkg.sha512",
+    "/home/codespace/.nuget/packages/microsoft.netframework.referenceassemblies.net48/1.0.3/microsoft.netframework.referenceassemblies.net48.1.0.3.nupkg.sha512",
+    "/home/codespace/.nuget/packages/rhinocommon/7.34.23267.11001/rhinocommon.7.34.23267.11001.nupkg.sha512"
+  ],
+  "logs": []
+}
